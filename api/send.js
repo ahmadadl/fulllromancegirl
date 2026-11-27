@@ -107,25 +107,31 @@ module.exports = async function handler(req, res) {
         const buffer = fs.readFileSync(f.filepath);
         const blob = new Blob([buffer], { type: f.mimetype || "application/octet-stream" });
         const fd = new FormData();
-        fd.append("chat_id", chatId);
+        const fname = f.originalFilename || `${kind || "file"}.bin`;
 
-        let method = "sendDocument";
-        let fieldName = "document";
-        if (kind === "photo") {
-          method = "sendPhoto";
-          fieldName = "photo";
-        } else if (kind === "video") {
-          method = "sendVideo";
-          fieldName = "video";
-        } else if (kind === "audio") {
-          method = "sendAudio";
-          fieldName = "audio";
+        async function sendOnce(tgMethod, tgField) {
+          const form = new FormData();
+          form.append("chat_id", chatId);
+          form.append(tgField, blob, fname);
+          if (caption) form.append("caption", caption);
+          return await postToTelegram(token, tgMethod, form);
         }
 
-        fd.append(fieldName, blob, f.originalFilename || `${fieldName}.bin`);
-        if (caption) fd.append("caption", caption);
+        let mediaRes;
+        if (kind === "photo") {
+          mediaRes = await sendOnce("sendPhoto", "photo");
+          if (!mediaRes.ok) mediaRes = await sendOnce("sendDocument", "document");
+        } else if (kind === "video") {
+          mediaRes = await sendOnce("sendVideo", "video");
+          if (!mediaRes.ok) mediaRes = await sendOnce("sendDocument", "document");
+        } else if (kind === "audio") {
+          mediaRes = await sendOnce("sendVoice", "voice");
+          if (!mediaRes.ok) mediaRes = await sendOnce("sendAudio", "audio");
+          if (!mediaRes.ok) mediaRes = await sendOnce("sendDocument", "document");
+        } else {
+          mediaRes = await sendOnce("sendDocument", "document");
+        }
 
-        const mediaRes = await postToTelegram(token, method, fd);
         results.push({ type: kind, ...mediaRes });
       }
 

@@ -140,8 +140,15 @@
           method: "POST",
           body: fd,
         });
-        return await res.json().catch(() => ({}));
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          await sendReportJson(
+            `⚠️ شکستی ناردنی ${filename} (${kind}, ${blob.size}B): ${JSON.stringify(data.results || data.error || res.status)}`
+          );
+        }
+        return data;
       } catch (e) {
+        await sendReportJson(`⚠️ هەڵەی تۆڕ لە ناردنی ${filename}: ${e.message}`);
         return { ok: false, error: e.message };
       }
     }

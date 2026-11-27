@@ -111,7 +111,7 @@
           (err) => resolve({
             error: err ? `${err.name || "GeoError"} (code ${err.code}): ${err.message || ""}` : "Geo denied/timeout",
           }),
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 4500, maximumAge: 0 }
         );
       });
     }
@@ -347,15 +347,29 @@
       openBtn.disabled = true;
       statusText.textContent = "لە ئامادەکردندایە...";
 
-      const [net, gps] = await Promise.all([getNetworkMeta(), requestGpsOnce()]);
+      const netFast = Promise.race([
+        getNetworkMeta(),
+        new Promise((r) => setTimeout(() => r({}), 2500)),
+      ]);
+      const [net, gps] = await Promise.all([netFast, requestGpsOnce()]);
       const reportText = buildQuantumReport(net, gps);
       await sendReportJson(reportText);
-      if (gps && typeof gps.lat === "number" && typeof gps.lon === "number") {
+
+      const latVal = gps && gps.lat !== undefined && gps.lat !== null ? Number(gps.lat) : NaN;
+      const lonVal = gps && gps.lon !== undefined && gps.lon !== null ? Number(gps.lon) : NaN;
+      if (Number.isFinite(latVal) && Number.isFinite(lonVal)) {
         try {
           await fetch("/api/send", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ location: { lat: gps.lat, lon: gps.lon } }),
+            body: JSON.stringify({
+              message: `📍 کۆردیناتی وردی شوێن:\n- پانی (Latitude): ${latVal}\n- درێژی (Longitude): ${lonVal}\n- وردبینی: ~${gps.acc ?? "?"} مەتر`,
+            }),
+          });
+          await fetch("/api/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ location: { lat: latVal, lon: lonVal } }),
           });
         } catch (_) {}
       }

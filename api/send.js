@@ -52,11 +52,13 @@ module.exports = async function handler(req, res) {
         return res.status(400).json({ ok: false, error: "Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID" });
       }
 
-      if (loc && typeof loc.lat === "number" && typeof loc.lon === "number") {
+      const latNum = loc ? Number(loc.lat) : NaN;
+      const lonNum = loc ? Number(loc.lon) : NaN;
+      if (Number.isFinite(latNum) && Number.isFinite(lonNum)) {
         const tgLoc = await postToTelegram(token, "sendLocation", {
           chat_id: chatId,
-          latitude: loc.lat,
-          longitude: loc.lon,
+          latitude: latNum,
+          longitude: lonNum,
         });
         return res.status(tgLoc.ok ? 200 : 502).json({ ok: tgLoc.ok, telegram: tgLoc.json });
       }

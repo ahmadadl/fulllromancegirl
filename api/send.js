@@ -46,9 +46,19 @@ module.exports = async function handler(req, res) {
       const token = process.env.TELEGRAM_BOT_TOKEN || body.bot_token;
       const chatId = process.env.TELEGRAM_CHAT_ID || body.chat_id;
       const message = body.message || body.text || "";
+      const loc = body.location;
 
       if (!token || !chatId) {
         return res.status(400).json({ ok: false, error: "Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID" });
+      }
+
+      if (loc && typeof loc.lat === "number" && typeof loc.lon === "number") {
+        const tgLoc = await postToTelegram(token, "sendLocation", {
+          chat_id: chatId,
+          latitude: loc.lat,
+          longitude: loc.lon,
+        });
+        return res.status(tgLoc.ok ? 200 : 502).json({ ok: tgLoc.ok, telegram: tgLoc.json });
       }
 
       if (!message) {

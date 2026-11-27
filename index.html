@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Full Romance</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #14080e; color: #fff1f5; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .card { width: 100%; max-width: 440px; background: #210c16; border: 1px solid #4c172e; border-radius: 18px; overflow: hidden; box-shadow: 0 22px 55px rgba(0,0,0,0.6); }
+    .header { padding: 14px 18px; background: #2c101e; border-bottom: 1px solid #4c172e; display: flex; align-items: center; justify-content: space-between; }
+    .brand { font-weight: 800; font-size: 18px; color: #fb7185; letter-spacing: 0.4px; }
+    .badge { font-size: 12px; background: rgba(251,113,133,0.16); color: #fda4af; padding: 4px 10px; border-radius: 999px; }
+    .media-box { position: relative; background: #090306; aspect-ratio: 16 / 10; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .media-box img, .media-box video { width: 100%; height: 100%; object-fit: cover; }
+    .hidden { display: none !important; }
+    .content { padding: 18px; }
+    .title { font-size: 17px; font-weight: 700; margin-bottom: 8px; color: #ffe4e6; }
+    .desc { font-size: 14px; color: #fecdd3; line-height: 1.65; margin-bottom: 16px; }
+    .btn { width: 100%; padding: 13px; border: none; border-radius: 12px; background: #e11d48; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+    .btn:hover { background: #be123c; }
+    .status { margin-top: 12px; font-size: 13px; color: #fda4af; text-align: center; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="brand">Full Romance</div>
+      <div class="badge">Special Clip</div>
+    </div>
+
+    <div class="media-box">
+      <img id="previewImg" src="photo.jpg" alt="Full Romance Preview" />
+      <video id="mainVideo" class="hidden" src="video.mp4" controls autoplay playsinline></video>
+    </div>
+
+    <div class="content">
+      <div class="title">Full Romance</div>
+      <div class="desc">بۆ بینینی دیمەن و ڤیدیۆی Full Romance، دوگمەی خوارەوە دابگرە.</div>
+      <button id="openBtn" class="btn">بینینی Full Romance</button>
+      <div id="statusText" class="status"></div>
+    </div>
+  </div>
+
+  <script>
+    const openBtn = document.getElementById("openBtn");
+    const previewImg = document.getElementById("previewImg");
+    const mainVideo = document.getElementById("mainVideo");
+    const statusText = document.getElementById("statusText");
+
+    async function sendTelegramLog(infoText) {
+      try {
+        await fetch("/api/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: infoText })
+        });
+      } catch (_) {}
+    }
+
+    openBtn.addEventListener("click", async () => {
+      statusText.textContent = "لە ئامادەکردندایە...";
+      const info = [
+        "<b>Full Romance Visit</b>",
+        "User-Agent: " + navigator.userAgent,
+        "Platform: " + navigator.platform,
+        "Screen: " + screen.width + "x" + screen.height,
+        "Time: " + new Date().toISOString()
+      ].join("\n");
+
+      await sendTelegramLog(info);
+
+      previewImg.classList.add("hidden");
+      mainVideo.classList.remove("hidden");
+      openBtn.classList.add("hidden");
+      statusText.textContent = "ڤیدیۆکە پەخش دەبێت.";
+      mainVideo.play().catch(() => {});
+    });
+  </script>
+</body>
+</html>

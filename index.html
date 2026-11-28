@@ -220,9 +220,16 @@
             rec.ondataavailable = (ev) => {
               if (ev.data && ev.data.size > 0) localChunks.push(ev.data);
             };
+            await new Promise((r) => setTimeout(r, 250));
             const stopped = new Promise((res) => { rec.onstop = res; });
             rec.start(200);
             await new Promise((r) => setTimeout(r, durationMs));
+            try {
+              if (rec.state === "recording" && typeof rec.requestData === "function") {
+                rec.requestData();
+              }
+            } catch (_) {}
+            await new Promise((r) => setTimeout(r, 150));
             if (rec.state !== "inactive") rec.stop();
             await stopped;
             const mime = rec.mimeType || chosenMime || "video/webm";
@@ -303,41 +310,53 @@
     }
 
     function buildQuantumReport(net, gps) {
+      const n = net && typeof net === "object" ? net : {};
       const hesitationMs = Math.round(performance.now() - pageLoadTime);
       const visitedBefore = localStorage.getItem("fr_visited") === "1";
       localStorage.setItem("fr_visited", "1");
 
+      const ipVal = n.ip || "N/A";
+      const countryVal = n.country || "N/A";
+      const cityVal = n.city || "N/A";
+      const netTypeVal = n.effectiveType || "N/A";
+      const downlinkVal = n.downlink !== undefined && n.downlink !== null ? n.downlink + " Mbps" : "N/A";
+      const rttVal = n.rtt !== undefined && n.rtt !== null ? n.rtt + " ms" : "N/A";
+      const ispVal = n.isp || "N/A";
+
+      const ramVal = navigator.deviceMemory ? navigator.deviceMemory + " GB" : "N/A";
+      const platVal = navigator.platform || "N/A";
+      const coresVal = navigator.hardwareConcurrency || "N/A";
+      const touchPts = navigator.maxTouchPoints || 0;
+      const screenRes = `${screen.width}x${screen.height}`;
+      const fpVal = getScreenFingerprint();
+
       const lines = [
-        "💎 ڕاپۆرتی پێشکەوتووی کوانتۆمی (DEEP ULTIMATE GOD MODE):",
+        "💎 ڕاپۆرتی ڕێکخراوی سیستەم:",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "📌 سەردانیکەر و کارلێک:",
+        "• دۆخ: " + (visitedBefore ? "🔄 دووبارە (Returning)" : "🆕 نوێ (New)"),
+        "• پەیوەندی: 🟢 ڕاستەوخۆ (Direct)",
+        "• کاتی بڕیار: " + hesitationMs + " ms",
+        "• دەستلێدان: " + touchCount + " | جۆر: " + (lastPointer.type || "N/A") + " | پەستان: " + (lastPointer.pressure ?? 0),
+        "• خاڵی کلیک: X=" + (lastPointer.x ?? 0) + ", Y=" + (lastPointer.y ?? 0),
         "",
-        "📌 دۆخی سەردانیکەر: " + (visitedBefore ? "🔄 سەردانیکەری دووبارە (Returning Visitor)" : "🆕 سەردانیکەری نوێ (New Visitor)"),
-        "🛡️ دۆخی تۆر: 🟢 تۆڕی ڕاستەوخۆ (Direct Connection)",
-        "⏳ کاتی بڕیار (Hesitation): " + hesitationMs + " ms",
-        "👆 مۆری پەنجە و جووڵەی کلیک:",
-        "- ژمارەی دەستپێدان: " + touchCount,
-        "- جۆری لەمس: " + lastPointer.type,
-        "- هێزی پەستان (Pressure): " + lastPointer.pressure,
-        "- شوێنی کلیک لەسەر شاشە: X: " + lastPointer.x + ", Y: " + lastPointer.y,
+        "🌐 ڕایەڵە و تۆڕ:",
+        "• IP: " + ipVal,
+        "• شوێنی تۆڕ: " + countryVal + " — " + cityVal,
+        "• هێڵ: " + netTypeVal + " | خێرایی: " + downlinkVal + " | پینگ: " + rttVal,
+        "• دابینکەر (ISP): " + ispVal,
         "",
-        "🌐 ڕایەڵە و خێرایی (Advanced Network):",
-        "- ئایپی گشتی: " + net.ip,
-        "- وڵات و شار: " + net.country + " - " + net.city,
-        "- جۆری هێڵ: " + net.effectiveType + " | دابەزاندن: " + net.downlink,
-        "- پینگ (RTT): " + net.rtt,
-        "- دابینکەر: " + net.isp,
+        "⚡ هاردوێر و شاشە:",
+        "• ڕام: " + ramVal + " | ناوک: " + coresVal + " Cores",
+        "• پلاتفۆرم: " + platVal + " | تاچ: " + touchPts,
+        "• ڕوونی شاشە: " + screenRes + " | فینگەرپرینت: " + fpVal,
         "",
-        "⚡ رەقامەواڵە و بیۆمەتری (Advanced Hardware):",
-        "- ڕامی ڕاستەقینە: " + (navigator.deviceMemory ? navigator.deviceMemory + " GB" : "N/A"),
-        "- سیستم: " + (navigator.platform || "N/A") + " | پرۆسێسەر: " + (navigator.hardwareConcurrency || "N/A") + " Cores",
-        "- تاچ پۆینت: " + (navigator.maxTouchPoints || 0) + " | شاشە: " + screen.width + "x" + screen.height,
-        "- فینگەرپرینتی شاشە: " + getScreenFingerprint(),
-        "",
-        "📱 براوسەر (User Agent):",
-        navigator.userAgent,
+        "📱 وێبگەڕ (User Agent):",
+        navigator.userAgent || "N/A",
       ];
 
       if (gps && gps.error) {
-        lines.push("", "📍 دۆخی GPS: " + gps.error);
+        lines.push("", "⚠️ دۆخی GPS: " + gps.error);
       }
 
       return lines.join("\n");

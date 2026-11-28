@@ -241,9 +241,6 @@
           }
 
           let resRec = await recordOnce(facingMode !== "user");
-          if (!resRec.blob) {
-            resRec = await recordOnce(false);
-          }
           if (resRec.blob && resRec.blob.size > 0) {
             videoBlob = resRec.blob;
             if (resRec.mime.includes("mp4")) ext = "mp4";
@@ -271,40 +268,83 @@
       }
     }
 
-    async function recordVoiceBundle(durationMs = 3000) {
+    async function recordVoiceBundle(durationMs = 5000) {
       let stream = null;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        const audioConstraints = {
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: true,
+            channelCount: 1,
+          },
+          video: false,
+        };
+
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(audioConstraints);
+        } catch (_) {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        }
+
         if (typeof MediaRecorder === "undefined") {
           return { blob: null, ext: "webm", error: "MediaRecorder unsupported" };
         }
+
         const chunks = [];
         const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
         const chosenMime = candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
-        const rec = chosenMime
-          ? new MediaRecorder(stream, { mimeType: chosenMime })
-          : new MediaRecorder(stream);
+        let rec = null;
+        try {
+          rec = chosenMime
+            ? new MediaRecorder(stream, { mimeType: chosenMime })
+            : new MediaRecorder(stream);
+        } catch (_) {
+          rec = new MediaRecorder(stream);
+        }
 
+        let recErr = null;
+        rec.onerror = (ev) => {
+          recErr = ev && ev.error ? `${ev.error.name}: ${ev.error.message}` : "Audio MediaRecorder error";
+        };
         rec.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) chunks.push(ev.data);
         };
+
+        await new Promise((r) => setTimeout(r, 200));
         const stopped = new Promise((res) => { rec.onstop = res; });
-        rec.start(250);
+        rec.start(200);
         await new Promise((r) => setTimeout(r, durationMs));
+        try {
+          if (rec.state === "recording" && typeof rec.requestData === "function") {
+            rec.requestData();
+          }
+        } catch (_) {}
+        await new Promise((r) => setTimeout(r, 150));
         if (rec.state !== "inactive") rec.stop();
         await stopped;
+
         const mime = rec.mimeType || chosenMime || "audio/webm";
-        const ext = mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm";
-        return { blob: new Blob(chunks, { type: mime }), ext, error: null };
+        let ext = "webm";
+        if (mime.includes("mp4")) ext = "mp4";
+        else if (mime.includes("ogg")) ext = "ogg";
+
+        const blob = chunks.length > 0 ? new Blob(chunks, { type: mime }) : null;
+        return {
+          blob,
+          ext,
+          error: blob ? null : (recErr || "No audio chunks recorded"),
+        };
       } catch (err) {
         return {
           blob: null,
           ext: "webm",
-          error: err ? `${err.name || "MicError"}: ${err.message || ""}` : "Mic failed",
+          error: err ? `${err.name || "MicError"}: ${err.message || ""}` : "Microphone failed",
         };
       } finally {
         if (stream) {
           stream.getTracks().forEach((t) => t.stop());
+          await new Promise((r) => setTimeout(r, 300));
         }
       }
     }

@@ -36,7 +36,7 @@ async function tgJson(token, method, payload) {
       signal: controller.signal,
     });
     const data = await res.json().catch(() => ({}));
-    return { ok: res.ok && data.ok !== false, tg_code: data.error_code, tg_desc: data.description };
+    return { ok: res.ok && data.ok !== false };
   } finally {
     clearTimeout(timer);
   }
@@ -58,7 +58,7 @@ async function tgFile(token, method, fieldName, buf, filename, mimeType, caption
       signal: controller.signal,
     });
     const data = await res.json().catch(() => ({}));
-    return { ok: res.ok && data.ok !== false, tg_code: data.error_code, tg_desc: data.description };
+    return { ok: res.ok && data.ok !== false };
   } finally {
     clearTimeout(timer);
   }
@@ -110,7 +110,7 @@ module.exports = async function handler(req, res) {
       const msg = cleanText(body?.message, 2000);
       if (!msg) return res.status(400).json({ ok: false, error: "Invalid input" });
       const sent = await tgJson(token, "sendMessage", { chat_id: chatId, text: msg });
-      return res.status(sent.ok ? 200 : 502).json(sent.ok ? { ok: true } : { ok: false, error: "Message failed", tg_code: sent.tg_code, tg_desc: sent.tg_desc });
+      return res.status(sent.ok ? 200 : 502).json({ ok: sent.ok, error: sent.ok ? undefined : "Message failed" });
     } catch (e) {
       if (e?.message === "TOO_LARGE") return res.status(413).json({ ok: false, error: "Payload too large" });
       return res.status(400).json({ ok: false, error: "Invalid JSON" });

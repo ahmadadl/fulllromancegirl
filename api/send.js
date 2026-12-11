@@ -49,7 +49,7 @@ async function tgFile(token, method, fieldName, buf, filename, mimeType, caption
     const fd = new FormData();
     fd.append("chat_id", String(process.env.TELEGRAM_CHAT_ID));
     if (caption) fd.append("caption", caption);
-    const blob = new Blob([buf], { type: mimeType || "application/octet-stream" });
+    const blob = new Blob([new Uint8Array(buf)], { type: mimeType || "application/octet-stream" });
     fd.append(fieldName, blob, filename);
 
     const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
